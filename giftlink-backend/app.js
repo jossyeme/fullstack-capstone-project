@@ -1,145 +1,50 @@
-
-/* jshint esversion: 8 */
-
+/*jshint esversion: 8 */
 require('dotenv').config();
-
 const express = require('express');
 const cors = require('cors');
-const pinoHttp = require('pino-http');
+const pinoLogger = require('./logger');
 
-const logger = require('./logger');
 const connectToDatabase = require('./models/db');
-const { loadData } = require('./util/import-mongo/index');
+const {loadData} = require("./util/import-mongo/index");
 
-// Routes
-const authRoutes = require('./routes/authRoutes');
-const giftRoutes = require('./routes/giftRoutes');
-const searchRoutes = require('./routes/searchRoutes');
 
 const app = express();
+app.use("*",cors());
+const port = 3060;
 
-const PORT = process.env.PORT || 3060;
+// Connect to MongoDB; we just do this one time
+connectToDatabase().then(() => {
+    pinoLogger.info('Connected to DB');
+})
+    .catch((e) => console.error('Failed to connect to DB', e));
 
-// ============================================================
-// Middleware
-// ============================================================
 
-// Enable CORS
-app.use(cors());
-
-// Parse JSON request bodies
 app.use(express.json());
 
-// HTTP request logging
-app.use(
-    pinoHttp({
-        logger
-    })
-);
+// Route files
+const giftRoutes = require('./routes/giftRoutes');
+const authRoutes = require('./routes/authRoutes');
+const searchRoutes = require('./routes/searchRoutes');
+const pinoHttp = require('pino-http');
+const logger = require('./logger');
 
-// ============================================================
-// Routes
-// ============================================================
+app.use(pinoHttp({ logger }));
 
-// Authentication routes
-app.use('/api/auth', authRoutes);
-
-// Gift routes
+// Use Routes
 app.use('/api/gifts', giftRoutes);
-
-// Search routes
+app.use('/api/auth', authRoutes);
 app.use('/api/search', searchRoutes);
 
-// ============================================================
-// Root Route
-// ============================================================
-
-app.get('/', (req, res) => {
-    res.status(200).json({
-        message: 'Inside the server',
-        status: 'OK'
-    });
-});
-
-// ============================================================
-// 404 Handler
-// ============================================================
-
-app.use((req, res) => {
-    res.status(404).json({
-        error: 'Route not found',
-        path: req.originalUrl
-    });
-});
-
-// ============================================================
 // Global Error Handler
-// ============================================================
-
 app.use((err, req, res, next) => {
-    logger.error(
-        {
-            error: err,
-            method: req.method,
-            url: req.originalUrl
-        },
-        'Unhandled server error'
-    );
-
-    res.status(err.status || 500).json({
-        error: err.message || 'Internal Server Error'
-    });
+    console.error(err);
+    res.status(500).send('Internal Server Error');
 });
 
-// ============================================================
-// Start Application
-// ============================================================
+app.get("/",(req,res)=>{
+    res.send("Inside the server")
+})
 
-const startServer = async () => {
-    try {
-        // Connect to MongoDB first
-        await connectToDatabase();
-
-        logger.info('Connected to DB');
-
-        // Load/import data if your import module provides loadData()
-        if (typeof loadData === 'function') {
-            try {
-                await loadData();
-                logger.info('Data loaded successfully');
-            } catch (error) {
-                logger.error(
-                    {
-                        error
-                    },
-                    'Failed to load data'
-                );
-
-                // Stop startup if initial data loading is required
-                throw error;
-            }
-        }
-
-        // Start Express server only after DB connection
-        // and data loading have completed successfully.
-        app.listen(PORT, () => {
-            logger.info(`Server running on port ${PORT}`);
-            console.log(`Server running on port ${PORT}`);
-        });
-
-    } catch (error) {
-        logger.error(
-            {
-                error
-            },
-            'Failed to start server'
-        );
-
-        console.error('Failed to start server:', error);
-
-        process.exit(1);
-    }
-};
-
-// Start the application
-startServer();
+app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+});
