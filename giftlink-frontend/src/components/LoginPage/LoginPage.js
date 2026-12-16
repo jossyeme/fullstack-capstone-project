@@ -1,12 +1,37 @@
 import React, { useState } from 'react';
 import './LoginPage.css';
+import { urlConfig } from '../../config';
 
 function LoginPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
     const handleLogin = async () => {
-        console.log("Inside handleLogin");
+        try {
+            const bearerToken = sessionStorage.getItem('bearer-token');
+
+            const response = await fetch(`${urlConfig.backendUrl}/api/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    'Authorization': bearerToken ? `Bearer ${bearerToken}` : '',
+                },
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            });
+
+            const json = await response.json();
+            console.log(json);
+
+            if (json.authtoken) {
+                sessionStorage.setItem('auth-token', json.authtoken);
+                sessionStorage.setItem('email', json.email);
+            }
+        } catch (e) {
+            console.log("Error fetching details: " + e.message);
+        }
     };
 
     return (
