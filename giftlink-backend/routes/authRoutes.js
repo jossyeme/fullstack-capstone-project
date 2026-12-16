@@ -7,25 +7,28 @@ const router = express.Router();
 const dotenv = require('dotenv');
 const pino = require('pino');
 
+// Task 1: Use body and validationResult from express-validator
+const { body, validationResult } = require('express-validator');
+
 dotenv.config();
 
 const logger = pino();
 
-// Create JWT secret
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// ==============================
-// REGISTER ENDPOINT
-// ==============================
+
+// ==========================================
+// REGISTER API
+// ==========================================
 router.post('/register', async (req, res) => {
     try {
-        // Connect to giftsdb in MongoDB
+        // Task 1: Connect to giftsdb in MongoDB
         const db = await connectToDatabase();
 
-        // Access the users collection
+        // Task 2: Access users collection
         const collection = db.collection('users');
 
-        // Check if email already exists
+        // Task 3: Check for existing email
         const existingEmail = await collection.findOne({
             email: req.body.email
         });
@@ -38,10 +41,8 @@ router.post('/register', async (req, res) => {
             });
         }
 
-        // Generate salt
+        // Generate salt and hash password
         const salt = await bcryptjs.genSalt(10);
-
-        // Hash password
         const hash = await bcryptjs.hash(
             req.body.password,
             salt
@@ -49,7 +50,7 @@ router.post('/register', async (req, res) => {
 
         const email = req.body.email;
 
-        // Save user details
+        // Task 4: Save user details in database
         const newUser = await collection.insertOne({
             email: req.body.email,
             firstName: req.body.firstName,
@@ -65,7 +66,7 @@ router.post('/register', async (req, res) => {
             }
         };
 
-        // Create JWT token
+        // Create authentication token
         const authtoken = jwt.sign(
             payload,
             JWT_SECRET
@@ -73,8 +74,7 @@ router.post('/register', async (req, res) => {
 
         logger.info('User registered successfully');
 
-        // Send response
-        return res.status(200).json({
+        return res.json({
             authtoken,
             email
         });
@@ -89,14 +89,14 @@ router.post('/register', async (req, res) => {
 });
 
 
-// ==============================
-// LOGIN ENDPOINT
-// ==============================
+// ==========================================
+// LOGIN API
+// ==========================================
 router.post('/login', async (req, res) => {
     console.log('\n\n Inside login');
 
     try {
-        // Connect to database
+        // Connect to MongoDB
         const db = await connectToDatabase();
 
         // Access users collection
@@ -107,7 +107,6 @@ router.post('/login', async (req, res) => {
             email: req.body.email
         });
 
-        // Check if user exists
         if (theUser) {
 
             // Compare password
@@ -116,7 +115,6 @@ router.post('/login', async (req, res) => {
                 theUser.password
             );
 
-            // Password is incorrect
             if (!result) {
                 logger.error('Passwords do not match');
 
@@ -132,11 +130,10 @@ router.post('/login', async (req, res) => {
                 }
             };
 
-            // Get user information
             const userName = theUser.firstName;
             const userEmail = theUser.email;
 
-            // Create JWT token
+            // Create authentication token
             const authtoken = jwt.sign(
                 payload,
                 JWT_SECRET
@@ -144,7 +141,6 @@ router.post('/login', async (req, res) => {
 
             logger.info('User logged in successfully');
 
-            // Send response
             return res.status(200).json({
                 authtoken,
                 userName,
@@ -153,7 +149,6 @@ router.post('/login', async (req, res) => {
 
         } else {
 
-            // User does not exist
             logger.error('User not found');
 
             return res.status(404).json({
@@ -172,6 +167,99 @@ router.post('/login', async (req, res) => {
 });
 
 
-// Export router
+// ==========================================
+// UPDATE API
+// ==========================================
+router.put('/update', async (req, res) => {
+
+    // Task 2: Validate input
+    const errors = validationResult(req);
+
+    if (!errors.isEmpty()) {
+        logger.error(
+            'Validation errors in update request',
+            errors.array()
+        );
+
+        return res.status(400).json({
+            errors: errors.array()
+        });
+    }
+
+    try {
+
+        // Task 3: Check if email exists in headers
+        const email = req.headers.email;
+
+        if (!email) {
+            logger.error(
+                'Email not found in the request headers'
+            );
+
+            return res.status(400).json({
+                error: 'Email not found in the request headers'
+            });
+        }
+
+        // Task 4: Connect to MongoDB
+        const db = await connectToDatabase();
+
+        const collection = db.collection('users');
+
+        // Task 5: Find user credentials
+        const existingUser = await collection.findOne({
+            email
+        });
+
+        if (!existingUser) {
+            logger.error('User not found');
+
+            return res.status(404).json({
+                error: 'User not found'
+            });
+        }
+
+        // Update first name
+        existingUser.firstName = req.body.name;
+        existingUser.updatedAt = new Date();
+
+        // Task 6: Update user credentials in DB
+        const updatedUser = await collection.findOneAndUpdate(
+            { email },
+            { $set: existingUser },
+            { returnDocument: 'after' }
+        );
+
+        // Task 7: Create JWT authentication
+        const payload = {
+            user: {
+                id: updatedUser._id.toString()
+            }
+        };
+
+        const authtoken = jwt.sign(
+            payload,
+            JWT_SECRET
+        );
+
+        logger.info('User updated successfully');
+
+        return res.json({
+            authtoken
+        });
+
+    } catch (error) {
+        logger.error(error);
+
+        return res.status(500).json({
+            error: 'Internal Server Error'
+        });
+    }
+});
+
+
+// ==========================================
+// EXPORT ROUTER
+// ==========================================
 module.exports = router;
 ```
