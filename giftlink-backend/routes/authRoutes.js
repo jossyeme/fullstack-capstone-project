@@ -1,4 +1,4 @@
-```js
+
 const express = require('express');
 const bcryptjs = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -262,4 +262,4 @@ router.put('/update', async (req, res) => {
 // EXPORT ROUTER
 // ==========================================
 module.exports = router;
-```
+

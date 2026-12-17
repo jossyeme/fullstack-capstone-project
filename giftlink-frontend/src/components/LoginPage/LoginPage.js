@@ -1,4 +1,4 @@
-```js
+
 import React, { useState, useEffect } from 'react';
 import './LoginPage.css';
 import { urlConfig } from '../../config';
@@ -183,4 +183,4 @@ function LoginPage() {
 }
 
 export default LoginPage;
-```
+
